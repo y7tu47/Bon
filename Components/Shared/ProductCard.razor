@@ -1,0 +1,53 @@
+<article class="product @(Product.Available ? "" : "is-out")">
+    <div class="product-stage">
+        <ProductArt Roast="Product.RoastLevel" />
+        @if (!Product.Available)
+        {
+            <span class="out-label">نفد</span>
+        }
+    </div>
+    <div class="product-info">
+        <div class="product-title">
+            <h3>@(string.IsNullOrWhiteSpace(Product.Name) ? "اسم المنتج" : Product.Name)</h3>
+            <p class="price"><bdi>@ProductStore.FormatPrice(Product.KilogramPrice)</bdi> <small>@ProductStore.Currency / كغ</small></p>
+        </div>
+        <p class="product-facts">
+            @if (!string.IsNullOrWhiteSpace(Product.Origin))
+            {
+                <span>@Product.Origin</span>
+            }
+            <span class="roast">
+                @foreach (var level in Enum.GetValues<RoastLevel>())
+                {
+                    <i class="@(level <= Product.RoastLevel ? "on" : "")"></i>
+                }
+                @Product.RoastName(Product.RoastLevel)
+            </span>
+        </p>
+        <p class="product-desc">@Product.Description</p>
+        @if (OnAdd.HasDelegate)
+        {
+            <div class="buy">
+                <button type="button" class="action action-green" disabled="@(Locked || InCart >= Product.PacksInStock)"
+                        aria-label="@($"أضف {Product.Name} إلى السلة")" @onclick="OnAdd">أضف @Product.FormatWeight(Product.PackWeight)</button>
+                @if (InCart > 0)
+                {
+                    <span>في السلة: @Product.FormatWeight(InCart * Product.PackWeight)</span>
+                }
+            </div>
+        }
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public Product Product { get; set; } = default!;
+
+    /// <summary>Packs of this product already in the cart.</summary>
+    [Parameter] public int InCart { get; set; }
+
+    /// <summary>Turns the cart button off while a payment waits.</summary>
+    [Parameter] public bool Locked { get; set; }
+
+    /// <summary>Leave unset to hide the cart button, as the admin preview does.</summary>
+    [Parameter] public EventCallback OnAdd { get; set; }
+}

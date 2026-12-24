@@ -1,0 +1,127 @@
+@page "/"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject ProductStore Store
+@inject CartService Cart
+
+<PageTitle>مقهى هيل | القائمة</PageTitle>
+
+<section class="hero">
+    <div class="wrap hero-inner">
+        <div class="hero-copy">
+            <h1>قهوتك على أصولها</h1>
+            <p>حبوب بن مختارة، تعرف منشأ كل نوع ودرجة تحميصه، وتشتريها بالوزن الذي يناسبك.</p>
+            <a class="action action-saffron" href="#menu">تصفّح القائمة</a>
+        </div>
+        <div class="hero-shelf" aria-hidden="true">
+            @foreach (var level in Enum.GetValues<RoastLevel>())
+            {
+                <ProductArt Roast="level" />
+            }
+        </div>
+    </div>
+</section>
+
+<section class="wrap menu" id="menu">
+    <div class="menu-head">
+        <h2>القائمة</h2>
+        <input class="field search" type="search" placeholder="ابحث بالاسم أو المنشأ" aria-label="ابحث في القائمة"
+               @bind="search" @bind:event="oninput" />
+    </div>
+
+    <div class="filters" role="group" aria-label="تصفية حسب التحميص">
+        <button type="button" class="filter" aria-pressed="@(roast is null ? "true" : "false")"
+                @onclick="() => roast = null">الكل</button>
+        @foreach (var level in Enum.GetValues<RoastLevel>())
+        {
+            <button type="button" class="filter" aria-pressed="@(roast == level ? "true" : "false")"
+                    @onclick="() => roast = level">@Product.RoastName(level)</button>
+        }
+    </div>
+
+    @if (Cart.Waiting)
+    {
+        <p class="notice" role="status">@CartService.WaitingMessage</p>
+    }
+
+    @if (products is null)
+    {
+        <p class="loading">جارٍ تحميل القائمة...</p>
+    }
+    else if (products.Count == 0)
+    {
+        <div class="empty"><p>لا توجد منتجات بعد.</p></div>
+    }
+    else if (Visible.Count == 0)
+    {
+        <div class="empty">
+            <p>لا توجد منتجات مطابقة.</p>
+            <button type="button" class="action action-line" @onclick="ClearFilters">عرض كل المنتجات</button>
+        </div>
+    }
+    else
+    {
+        <div class="product-grid">
+            @foreach (var product in Visible)
+            {
+                <ProductCard @key="product.Id" Product="product"
+                             InCart="Cart.QuantityOf(product.Id)" Locked="Cart.Waiting" OnAdd="() => Cart.AddAsync(product.Id)" />
+            }
+        </div>
+    }
+</section>
+
+@code {
+    private List<Product>? products;
+    private RoastLevel? roast;
+    private string search = "";
+
+    private List<Product> Visible => (products ?? [])
+        .Where(p => roast is null || p.RoastLevel == roast)
+        .Where(p => Matches(p.Name) || Matches(p.Origin) || Matches(p.Description))
+        .ToList();
+
+    private bool Matches(string? text) =>
+        (text ?? "").Contains(search.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store.Changed += Refresh;
+        products = await Store.GetAllAsync();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        Cart.Changed += CartChanged;
+        await Cart.StartAsync();
+        StateHasChanged();
+    }
+
+    private void CartChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private void Refresh() => _ = InvokeAsync(async () =>
+    {
+        try
+        {
+            products = await Store.GetAllAsync();
+            StateHasChanged();
+        }
+        catch (Exception error)
+        {
+            await DispatchExceptionAsync(error);
+        }
+    });
+
+    private void ClearFilters()
+    {
+        roast = null;
+        search = "";
+    }
+
+    public void Dispose()
+    {
+        Store.Changed -= Refresh;
+        Cart.Changed -= CartChanged;
+    }
+}

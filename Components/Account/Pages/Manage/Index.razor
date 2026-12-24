@@ -1,0 +1,117 @@
+@page "/Account/Manage"
+
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.AspNetCore.Identity
+@using BonDemo.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>بياناتي</PageTitle>
+
+<h3>بياناتي</h3>
+<StatusMessage />
+
+<div class="row">
+    <div class="col-xl-6">
+        <EditForm Model="Input" FormName="profile" OnValidSubmit="OnValidSubmitAsync" method="post">
+            <DataAnnotationsValidator />
+            <ValidationSummary class="text-danger" role="alert" />
+            <div class="form-floating mb-3">
+                <input type="text" value="@username" id="username" class="form-control" disabled />
+                <label for="username" class="form-label">اسم المستخدم</label>
+            </div>
+            <div class="form-floating mb-3">
+                <InputText @bind-Value="Input.PhoneNumber" id="Input.PhoneNumber" class="form-control" />
+                <label for="Input.PhoneNumber" class="form-label">رقم الهاتف</label>
+                <ValidationMessage For="() => Input.PhoneNumber" class="text-danger" />
+            </div>
+            @if (isAdmin)
+            {
+                <div class="form-floating mb-3">
+                    <InputText @bind-Value="Input.InstapayNumber" id="Input.InstapayNumber" class="form-control" />
+                    <label for="Input.InstapayNumber" class="form-label">رقم إنستاباي</label>
+                    <span class="hint">يظهر للعملاء في صفحة إتمام الطلب.</span>
+                    <ValidationMessage For="() => Input.InstapayNumber" class="text-danger" />
+                </div>
+            }
+            <button type="submit" class="w-100 btn btn-lg btn-primary">حفظ</button>
+        </EditForm>
+    </div>
+</div>
+
+@code {
+    private ApplicationUser? user;
+    private string? username;
+    private string? phoneNumber;
+    private bool isAdmin;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new();
+        isAdmin = HttpContext.User.IsInRole("Admin");
+
+        user = await UserManager.GetUserAsync(HttpContext.User);
+        if (user is null)
+        {
+            RedirectManager.RedirectToInvalidUser(UserManager, HttpContext);
+            return;
+        }
+
+        username = await UserManager.GetUserNameAsync(user);
+        phoneNumber = await UserManager.GetPhoneNumberAsync(user);
+
+        Input.PhoneNumber ??= phoneNumber;
+        if (HttpMethods.IsGet(HttpContext.Request.Method)) Input.InstapayNumber = user.InstapayNumber;
+    }
+
+    private async Task OnValidSubmitAsync()
+    {
+        if (user is null)
+        {
+            RedirectManager.RedirectToInvalidUser(UserManager, HttpContext);
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(Input.PhoneNumber)) Input.PhoneNumber = null;
+        if (Input.PhoneNumber != phoneNumber)
+        {
+            var setPhoneResult = await UserManager.SetPhoneNumberAsync(user, Input.PhoneNumber);
+            if (!setPhoneResult.Succeeded)
+            {
+                RedirectManager.RedirectToCurrentPageWithStatus("Error: تعذّر حفظ رقم الهاتف.", HttpContext);
+                return;
+            }
+        }
+
+        if (isAdmin)
+        {
+            user.InstapayNumber = string.IsNullOrWhiteSpace(Input.InstapayNumber) ? null : Input.InstapayNumber.Trim();
+            if (!(await UserManager.UpdateAsync(user)).Succeeded)
+            {
+                RedirectManager.RedirectToCurrentPageWithStatus("Error: تعذّر حفظ رقم إنستاباي.", HttpContext);
+                return;
+            }
+        }
+
+        await SignInManager.RefreshSignInAsync(user);
+        RedirectManager.RedirectToCurrentPageWithStatus("تم حفظ بياناتك.", HttpContext);
+    }
+
+    private sealed class InputModel
+    {
+        [RegularExpression(@"\+?[0-9 ]{7,20}", ErrorMessage = "اكتب رقم هاتف صحيحًا.")]
+        [Display(Name = "رقم الهاتف")]
+        public string? PhoneNumber { get; set; }
+
+        [StringLength(100, ErrorMessage = "يجب ألا يزيد رقم إنستاباي على {1} حرف.")]
+        public string? InstapayNumber { get; set; }
+    }
+}

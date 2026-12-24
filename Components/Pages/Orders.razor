@@ -1,0 +1,47 @@
+@page "/admin/orders"
+@attribute [Authorize(Roles = "Admin")]
+@inject OrderStore Store
+
+<PageTitle>الطلبات | مقهى هيل</PageTitle>
+
+<div class="wrap admin">
+    <header class="admin-head">
+        <h1>الطلبات</h1>
+        <div class="row-actions">
+            <a class="action action-line" href="admin/payments">المدفوعات</a>
+            <a class="action action-line" href="admin">إدارة المنتجات</a>
+        </div>
+    </header>
+
+    @if (orders is { Count: 0 })
+    {
+        <div class="empty"><p>لا توجد طلبات بعد. يظهر الطلب هنا بعد تأكيد الدفع.</p></div>
+    }
+
+    @foreach (var order in orders ?? [])
+    {
+        <article class="order">
+            <div>
+                <h2>طلب رقم <bdi>@order.Id</bdi></h2>
+                <p>التاريخ: <bdi>@CairoTime.Format(order.CreatedAt)</bdi></p>
+                <p>العميل: <bdi>@(order.Email ?? "حساب محذوف")</bdi></p>
+                <p>الهاتف: <bdi>@order.Phone</bdi></p>
+                <p>العنوان: <bdi>@order.Address</bdi></p>
+                <p><a href="admin/payments/@order.PaymentId/photo" target="_blank">صورة التحويل</a></p>
+            </div>
+            <ul>
+                @foreach (var item in order.Items)
+                {
+                    <li><span>@item.Name</span> <strong>@Product.FormatWeight(item.Weight)</strong></li>
+                }
+                <li><span>الإجمالي</span> <strong>@Product.FormatWeight(order.Items.Sum(i => i.Weight))</strong></li>
+            </ul>
+        </article>
+    }
+</div>
+
+@code {
+    private List<Order>? orders;
+
+    protected override async Task OnInitializedAsync() => orders = await Store.GetAllAsync();
+}

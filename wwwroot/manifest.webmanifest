@@ -1,0 +1,11 @@
+{
+  "name": "مقهى هيل",
+  "short_name": "هيل",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#edf2e6",
+  "theme_color": "#183021",
+  "icons": [{ "src": "favicon.png", "sizes": "any", "type": "image/png" }]
+}

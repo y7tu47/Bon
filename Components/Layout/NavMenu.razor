@@ -1,0 +1,49 @@
+@implements IDisposable
+@inject NavigationManager NavigationManager
+
+<header class="site-header">
+    <div class="wrap">
+        <a class="brand" href="">هيل</a>
+        <nav aria-label="التنقل الرئيسي">
+            <NavLink href="" Match="NavLinkMatch.All">القائمة</NavLink>
+            <AuthorizeView Roles="Admin">
+                <NavLink href="admin">الإدارة</NavLink>
+            </AuthorizeView>
+            <CartLink />
+            <AuthorizeView>
+                <Authorized>
+                    <NavLink href="Account/Manage">حسابي</NavLink>
+                    <form action="Account/Logout" method="post">
+                        <AntiforgeryToken />
+                        <input type="hidden" name="ReturnUrl" value="@currentUrl" />
+                        <button type="submit">خروج</button>
+                    </form>
+                </Authorized>
+                <NotAuthorized>
+                    <NavLink href="Account/Login">دخول</NavLink>
+                </NotAuthorized>
+            </AuthorizeView>
+        </nav>
+    </div>
+</header>
+
+@code {
+    private string? currentUrl;
+    protected override void OnInitialized()
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
+    {
+        currentUrl = NavigationManager.ToBaseRelativePath(e.Location);
+        StateHasChanged();
+    }
+
+    public void Dispose()
+    {
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+
+}

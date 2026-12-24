@@ -1,0 +1,92 @@
+@page "/cart"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject CartService Cart
+
+<PageTitle>السلة | مقهى هيل</PageTitle>
+
+<div class="wrap cart">
+    <h1>سلتك</h1>
+
+    @if (Cart.Waiting)
+    {
+        <p class="notice" role="status">@CartService.WaitingMessage</p>
+    }
+
+    @if (Cart.Items is null)
+    {
+        <p class="loading">جارٍ تحميل السلة...</p>
+    }
+    else if (Cart.Items.Count == 0)
+    {
+        <div class="empty">
+            <p>السلة فارغة. اختر قهوتك من القائمة وسيظهر هنا.</p>
+            <a class="action action-green" href="">تصفّح القائمة</a>
+        </div>
+    }
+    else
+    {
+        <div class="cart-columns">
+            <ul class="cart-list">
+                @foreach (var item in Cart.Items)
+                {
+                    var product = item.Product;
+                    <li @key="product.Id" class="cart-row @(product.Available ? "" : "is-out")">
+                        <ProductArt Roast="product.RoastLevel" />
+                        <div class="admin-name">
+                            <strong>@product.Name</strong>
+                            <span><bdi>@ProductStore.FormatPrice(product.KilogramPrice)</bdi> @ProductStore.Currency / كغ</span>
+                            @if (!product.Available)
+                            {
+                                <span class="stock-note">نفد، غير محسوب في المجموع</span>
+                            }
+                            else if (item.Requested > item.Quantity)
+                            {
+                                <span class="stock-note">المتوفر الآن @Product.FormatWeight(item.Weight) فقط</span>
+                            }
+                        </div>
+                        <div class="stepper" role="group" aria-label="@($"كمية {product.Name}")">
+                            <button type="button" aria-label="زيادة" disabled="@(Cart.Waiting || item.Quantity >= product.PacksInStock)"
+                                    @onclick="() => Cart.SetQuantityAsync(product.Id, item.Quantity + 1)">+</button>
+                            <output>@Product.FormatWeight(item.Weight)</output>
+                            <button type="button" aria-label="إنقاص" disabled="@(Cart.Waiting || item.Quantity <= 1)"
+                                    @onclick="() => Cart.SetQuantityAsync(product.Id, item.Quantity - 1)">−</button>
+                        </div>
+                        <span class="line-total">
+                            @if (product.Available)
+                            {
+                                <bdi>@ProductStore.FormatPrice(item.Total)</bdi>@("\u00A0")@ProductStore.Currency
+                            }
+                        </span>
+                        <button type="button" class="text-button danger" disabled="@Cart.Waiting" aria-label="@($"إزالة {product.Name}")"
+                                @onclick="() => Cart.RemoveAsync(product.Id)">إزالة</button>
+                    </li>
+                }
+            </ul>
+
+            <aside class="cart-summary" aria-label="ملخص السلة">
+                <p><span>الوزن</span> <span>@Product.FormatWeight(Cart.Weight)</span></p>
+                <p class="grand"><span>المجموع</span> <span><bdi>@ProductStore.FormatPrice(Cart.Total)</bdi> @ProductStore.Currency</span></p>
+                @if (!Cart.Waiting)
+                {
+                    <a class="action action-green mb-2" href="checkout">إتمام الطلب</a>
+                }
+                <a class="action action-line" href="">متابعة التسوّق</a>
+            </aside>
+        </div>
+    }
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        Cart.Changed += CartChanged;
+        await Cart.StartAsync();
+        StateHasChanged();
+    }
+
+    private void CartChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Cart.Changed -= CartChanged;
+}

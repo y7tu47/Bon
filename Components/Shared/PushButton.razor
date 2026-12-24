@@ -1,0 +1,18 @@
+@inject PushNotifier Push
+
+@* wwwroot/push.js shows the right part and handles the click. *@
+@if (Push.PublicKey is not null)
+{
+    <div class="push" data-push-key="@Push.PublicKey">
+        <button type="button" class="action action-line" data-push-state="off" hidden>🔔 @Label</button>
+        <p class="hint" data-push-state="busy" hidden>جارٍ تفعيل الإشعارات، قد يستغرق ذلك لحظات…</p>
+        <p class="hint" data-push-state="on" hidden>🔔 الإشعارات مفعّلة على هذا الجهاز.</p>
+        <p class="hint" data-push-state="denied" hidden>الإشعارات محظورة. اسمح بها من إعدادات الموقع في المتصفح.</p>
+        <p class="hint" data-push-state="unsupported" hidden>المتصفح لا يدعم الإشعارات. على iPhone أضف الموقع إلى الشاشة الرئيسية ثم افتحه منها.</p>
+        <p class="form-error" data-push-state="failed" hidden>تعذّر تفعيل الإشعارات. حاول مرة أخرى.</p>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+}

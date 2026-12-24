@@ -1,0 +1,155 @@
+@page "/checkout"
+@layout BonDemo.Components.Account.Shared.AccountLayout
+@attribute [Authorize]
+@using System.ComponentModel.DataAnnotations
+@using BonDemo.Data
+@using Microsoft.AspNetCore.Identity
+@inject UserManager<ApplicationUser> UserManager
+@inject PaymentStore Payments
+
+<PageTitle>إتمام الطلب | مقهى هيل</PageTitle>
+
+<h1>إتمام الطلب</h1>
+
+@if (message is not null)
+{
+    <div class="alert alert-@(waiting ? "success" : "danger")" role="alert">@message</div>
+}
+
+@if (waiting)
+{
+    <PushButton Label="أبلغني عند تأكيد الدفع" />
+}
+else
+{
+    <CheckoutSummary />
+}
+
+@if (!waiting && instapayNumbers is { Count: 0 })
+{
+    <div class="alert alert-danger" role="alert">الدفع غير متاح الآن. حاول مرة أخرى لاحقًا.</div>
+}
+else if (!waiting)
+{
+    <div class="cart-summary mb-3">
+        <p>حوّل المجموع عبر إنستاباي إلى:</p>
+        @foreach (var number in instapayNumbers ?? [])
+        {
+            <strong class="instapay" dir="ltr">@number</strong>
+        }
+    </div>
+
+    <EditForm Model="Input" method="post" OnValidSubmit="SaveAsync" FormName="checkout" enctype="multipart/form-data">
+        <DataAnnotationsValidator />
+        <div class="form-floating mb-3">
+            <InputText type="tel" @bind-Value="Input.Phone" id="Input.Phone" class="form-control" autocomplete="tel" aria-required="true" placeholder="01012345678" />
+            <label for="Input.Phone">رقم الهاتف</label>
+            <ValidationMessage For="() => Input.Phone" class="text-danger" />
+        </div>
+        <div class="form-floating mb-3">
+            <InputTextArea @bind-Value="Input.Address" id="Input.Address" class="form-control" rows="3" autocomplete="street-address" aria-required="true" />
+            <label for="Input.Address">العنوان</label>
+            <ValidationMessage For="() => Input.Address" class="text-danger" />
+        </div>
+        <div class="form-floating mb-3">
+            <input type="file" name="Input.Photo" id="Input.Photo" class="form-control" accept="image/jpeg,image/png,image/webp" aria-required="true" />
+            <label for="Input.Photo">صورة التحويل</label>
+            <ValidationMessage For="() => Input.Photo" class="text-danger" />
+        </div>
+        <button type="submit" class="w-100 btn btn-primary">إرسال</button>
+    </EditForm>
+}
+
+@code {
+    private string? message;
+    private bool waiting;
+    private ApplicationUser? user;
+    private List<string>? instapayNumbers;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    [SupplyParameterFromForm]
+    private InputModel Input { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The form is drawn while the user is loading, so Input must exist before the first await.
+        var firstVisit = Input is null;
+        Input ??= new();
+
+        user = await UserManager.GetUserAsync(HttpContext.User);
+        if (firstVisit)
+        {
+            Input.Phone = user?.PhoneNumber ?? "";
+            Input.Address = user?.Address ?? "";
+
+            // Only on a visit: a sent form must stay on the page until SaveAsync has handled it.
+            if (user is not null && await Payments.IsWaitingAsync(user.Id)) ShowWaiting();
+        }
+
+        instapayNumbers = (await UserManager.GetUsersInRoleAsync("Admin"))
+            .Select(admin => admin.InstapayNumber)
+            .OfType<string>()
+            .Distinct()
+            .ToList();
+    }
+
+    private void ShowWaiting()
+    {
+        waiting = true;
+        message = CartService.WaitingMessage;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (user is null) return;
+
+        if (await Payments.IsWaitingAsync(user.Id))
+        {
+            ShowWaiting();
+            return;
+        }
+
+        if (Input.Photo!.Length > PaymentStore.MaxPhotoBytes)
+        {
+            message = "الصورة أكبر من 5 ميجابايت. اختر صورة أصغر.";
+            return;
+        }
+
+        user.PhoneNumber = Input.Phone.Trim();
+        user.Address = Input.Address.Trim();
+        if (!(await UserManager.UpdateAsync(user)).Succeeded)
+        {
+            message = "تعذّر حفظ البيانات. حاول مرة أخرى.";
+            return;
+        }
+
+        using var photo = new MemoryStream();
+        await Input.Photo.CopyToAsync(photo);
+        var result = await Payments.AddAsync(user.Id, photo.ToArray());
+
+        waiting = result is PaymentResult.Saved or PaymentResult.AlreadyWaiting;
+        message = result switch
+        {
+            PaymentResult.Saved => "وصلتنا صورة التحويل، وسنراجعها قريبًا.",
+            PaymentResult.AlreadyWaiting => CartService.WaitingMessage,
+            PaymentResult.CartEmpty => "سلتك فارغة. أضف منتجات إليها أولًا.",
+            _ => "هذا الملف ليس صورة. اختر صورة JPG أو PNG أو WebP."
+        };
+    }
+
+    private sealed class InputModel
+    {
+        [Required(ErrorMessage = "اكتب رقم هاتفك.")]
+        [RegularExpression(@"\s*01[0125][0-9]{8}\s*", ErrorMessage = "اكتب رقم موبايل مصري من 11 رقمًا، مثل 01012345678.")]
+        public string Phone { get; set; } = "";
+
+        [Required(ErrorMessage = "اكتب عنوانك.")]
+        [StringLength(300, ErrorMessage = "يجب ألا يزيد العنوان على {1} حرف.")]
+        public string Address { get; set; } = "";
+
+        [Required(ErrorMessage = "اختر صورة التحويل.")]
+        public IFormFile? Photo { get; set; }
+    }
+}

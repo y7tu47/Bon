@@ -1,0 +1,31 @@
+<script type="module" src="@Assets["Components/Layout/ReconnectModal.razor.js"]"></script>
+
+<dialog id="components-reconnect-modal" data-nosnippet>
+    <div class="components-reconnect-container">
+        <div class="components-rejoining-animation" aria-hidden="true">
+            <div></div>
+            <div></div>
+        </div>
+        <p class="components-reconnect-first-attempt-visible">
+            جارٍ إعادة الاتصال...
+        </p>
+        <p class="components-reconnect-repeated-attempt-visible">
+            تعذّر الاتصال. المحاولة التالية بعد <span id="components-seconds-to-next-attempt"></span> ثانية.
+        </p>
+        <p class="components-reconnect-failed-visible">
+            تعذّر الاتصال.<br />حاول مجددًا أو أعد تحميل الصفحة.
+        </p>
+        <button id="components-reconnect-button" class="components-reconnect-failed-visible">
+            إعادة المحاولة
+        </button>
+        <p class="components-pause-visible">
+            أوقف الخادم الجلسة مؤقتًا.
+        </p>
+        <p class="components-resume-failed-visible">
+            تعذّر استئناف الجلسة.<br />حاول مجددًا أو أعد تحميل الصفحة.
+        </p>
+        <button id="components-resume-button" class="components-pause-visible components-resume-failed-visible">
+            استئناف
+        </button>
+    </div>
+</dialog>

@@ -1,0 +1,40 @@
+@rendermode InteractiveServer
+@implements IDisposable
+@inject CartService Cart
+
+@* Prices are always kilogram price x weight, worked out in CartItem from the Products table. *@
+<div class="cart-summary mb-3">
+    @if (Cart.Items is null)
+    {
+        <p>جارٍ تحميل السلة...</p>
+    }
+    else if (Cart.Items.Count == 0)
+    {
+        <p>السلة فارغة. <a href="">تصفّح القائمة</a></p>
+    }
+    else
+    {
+        @foreach (var item in Cart.Items)
+        {
+            <p @key="item.Product.Id">
+                <span>@item.Product.Name <small>(@Product.FormatWeight(item.Weight) × <bdi>@ProductStore.FormatPrice(item.Product.KilogramPrice)</bdi> @ProductStore.Currency)</small></span>
+                <span class="line-total"><bdi>@ProductStore.FormatPrice(item.Total)</bdi> @ProductStore.Currency</span>
+            </p>
+        }
+        <p class="grand mb-0"><span>المجموع</span> <span><bdi>@ProductStore.FormatPrice(Cart.Total)</bdi> @ProductStore.Currency</span></p>
+    }
+</div>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        Cart.Changed += CartChanged;
+        await Cart.StartAsync();
+        StateHasChanged();
+    }
+
+    private void CartChanged() => _ = InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Cart.Changed -= CartChanged;
+}

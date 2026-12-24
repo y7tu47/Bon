@@ -1,0 +1,20 @@
+<svg class="product-art" viewBox="0 0 160 150" aria-hidden="true">
+    <path d="M46 20 H114 L122 140 H38 Z" fill="@Colors.Bag" stroke="#1E2B20" stroke-width="4" stroke-linejoin="round" />
+    <path d="M46 20 H114 L115.6 44 H44.4 Z" fill="#1E2B20" fill-opacity=".3" />
+    <rect x="54" y="60" width="52" height="60" rx="3" fill="#FBFDF8" />
+    <g transform="rotate(28 80 90)">
+        <ellipse cx="80" cy="90" rx="13" ry="19" fill="@Colors.Bean" />
+        <path d="M80 71 Q73 83 80 90 T80 109" fill="none" stroke="#FBFDF8" stroke-width="2.4" />
+    </g>
+</svg>
+
+@code {
+    [Parameter] public RoastLevel Roast { get; set; }
+
+    private (string Bag, string Bean) Colors => Roast switch
+    {
+        RoastLevel.Light => ("#E9A21B", "#B07036"),
+        RoastLevel.Medium => ("#2F6B47", "#7A4420"),
+        _ => ("#6B2F1A", "#3A1C0D"),
+    };
+}

@@ -1,0 +1,22 @@
+main {
+    flex: 1;
+}
+
+#blazor-error-ui {
+    background: #fff3cd;
+    color: #1e2b20;
+    bottom: 0;
+    inset-inline: 0;
+    box-shadow: 0 -1px 2px rgba(0, 0, 0, .2);
+    display: none;
+    padding: .75rem 1.25rem;
+    position: fixed;
+    z-index: 1000;
+}
+
+    #blazor-error-ui .dismiss {
+        cursor: pointer;
+        position: absolute;
+        inset-inline-end: .75rem;
+        top: .5rem;
+    }

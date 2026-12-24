@@ -1,0 +1,64 @@
+@page "/admin/payments"
+@attribute [Authorize(Roles = "Admin")]
+@inject PaymentStore Store
+
+<PageTitle>المدفوعات | مقهى هيل</PageTitle>
+
+<div class="wrap admin">
+    <header class="admin-head">
+        <h1>المدفوعات</h1>
+        <div class="row-actions">
+            <a class="action action-line" href="admin/orders">الطلبات</a>
+            <a class="action action-line" href="admin">إدارة المنتجات</a>
+        </div>
+    </header>
+
+    <PushButton Label="أبلغني بكل دفع جديد" />
+
+    <p class="status" role="status">
+        @(Result switch
+        {
+            "confirmed" => "تم تأكيد الدفع وإنشاء الطلب وإبلاغ العميل.",
+            "rejected" => "تم رفض الدفع وإبلاغ العميل.",
+            "empty" => "لم يتم تأكيد الدفع: سلة العميل فارغة، فلا يمكن إنشاء الطلب.",
+            "stock" => "لم يتم تأكيد الدفع: المخزون لا يكفي هذا الطلب. زِد المخزون أو ارفض الدفع.",
+            "old" => "تمت مراجعة هذا الدفع من قبل.",
+            _ => ""
+        })
+    </p>
+
+    @if (payments is { Count: 0 })
+    {
+        <div class="empty"><p>لا توجد مدفوعات بانتظار التأكيد.</p></div>
+    }
+
+    @foreach (var payment in payments ?? [])
+    {
+        <article class="payment">
+            <a href="admin/payments/@payment.Id/photo" target="_blank" title="فتح الصورة">
+                <img src="admin/payments/@payment.Id/photo" alt="صورة التحويل للدفع رقم @payment.Id" loading="lazy" />
+            </a>
+            <div>
+                <h2>دفع رقم <bdi>@payment.Id</bdi></h2>
+                <p>التاريخ: <bdi>@CairoTime.Format(payment.CreatedAt)</bdi></p>
+                <p>العميل: <bdi>@(payment.Email ?? "حساب محذوف")</bdi></p>
+                <p>الهاتف: <bdi>@payment.Phone</bdi></p>
+                <p>العنوان: <bdi>@payment.Address</bdi></p>
+                <form class="form-actions" action="admin/payments/@payment.Id" method="post">
+                    <AntiforgeryToken />
+                    <button type="submit" name="confirm" value="true" class="action action-green">تأكيد الدفع</button>
+                    <button type="submit" name="confirm" value="false" class="text-button danger">رفض</button>
+                </form>
+            </div>
+        </article>
+    }
+</div>
+
+@code {
+    private List<PendingPayment>? payments;
+
+    [SupplyParameterFromQuery]
+    private string? Result { get; set; }
+
+    protected override async Task OnInitializedAsync() => payments = await Store.GetPendingAsync();
+}

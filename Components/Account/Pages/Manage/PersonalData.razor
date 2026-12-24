@@ -1,0 +1,42 @@
+@page "/Account/Manage/PersonalData"
+
+@using Microsoft.AspNetCore.Identity
+@using BonDemo.Data
+
+@inject UserManager<ApplicationUser> UserManager
+@inject IdentityRedirectManager RedirectManager
+
+<PageTitle>البيانات الشخصية</PageTitle>
+
+<StatusMessage />
+<h3>البيانات الشخصية</h3>
+
+<div class="row">
+    <div class="col-md-6">
+        <p>يحتوي حسابك على البيانات التي أعطيتنا إياها. يمكنك تنزيلها أو حذفها من هنا.</p>
+        <p>
+            <strong>حذف بياناتك يحذف حسابك نهائيًا، ولا يمكن استرجاعه.</strong>
+        </p>
+        <form action="Account/Manage/DownloadPersonalData" method="post">
+            <AntiforgeryToken />
+            <button class="btn btn-primary" type="submit">تنزيل بياناتي</button>
+        </form>
+        <p>
+            <a href="Account/Manage/DeletePersonalData" class="btn btn-danger">حذف الحساب</a>
+        </p>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var user  = await UserManager.GetUserAsync(HttpContext.User);
+        if (user is null)
+        {
+            RedirectManager.RedirectToInvalidUser(UserManager, HttpContext);
+        }
+    }
+}

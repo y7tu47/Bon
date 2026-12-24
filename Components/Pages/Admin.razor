@@ -1,0 +1,213 @@
+@page "/admin"
+@attribute [Authorize(Roles = "Admin")]
+@rendermode InteractiveServer
+@implements IDisposable
+@inject ProductStore Store
+
+<PageTitle>إدارة المنتجات | مقهى هيل</PageTitle>
+
+<div class="wrap admin">
+    <header class="admin-head">
+        <div>
+            <h1>إدارة المنتجات</h1>
+            <p>المنتجات: @products.Count، المتوفر منها: @products.Count(p => p.Available)</p>
+        </div>
+        <div class="row-actions">
+            <a class="action action-line" href="admin/orders">الطلبات</a>
+            <a class="action action-line" href="admin/payments">المدفوعات</a>
+            <button type="button" class="action action-green" @onclick="StartNew">إضافة منتج</button>
+        </div>
+    </header>
+
+    <p class="status" role="status">@message</p>
+
+    <div class="admin-columns">
+        <section aria-label="قائمة المنتجات">
+            @if (loaded && products.Count == 0)
+            {
+                <div class="empty"><p>القائمة فارغة. أضف أول منتج من النموذج.</p></div>
+            }
+            <ul class="admin-list">
+                @foreach (var product in products)
+                {
+                    <li @key="product.Id" class="admin-row @(product.Id == draft.Id ? "is-editing" : "")">
+                        <ProductArt Roast="product.RoastLevel" />
+                        <div class="admin-name">
+                            <strong>@product.Name</strong>
+                            <span>@Product.RoastName(product.RoastLevel)، <bdi>@ProductStore.FormatPrice(product.KilogramPrice)</bdi> @ProductStore.Currency / كغ</span>
+                            <span class="@(product.Available ? "" : "stock-note")">المخزون: @Product.FormatWeight(product.TotalWeight)</span>
+                        </div>
+                        @if (confirmingId == product.Id)
+                        {
+                            <div class="row-actions">
+                                <span>حذف نهائي؟</span>
+                                <button type="button" class="text-button danger" @onclick="() => Delete(product)">نعم، احذف</button>
+                                <button type="button" class="text-button" @onclick="() => confirmingId = null">تراجع</button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="row-actions">
+                                <button type="button" class="text-button" aria-label="@($"تعديل {product.Name}")" @onclick="() => Edit(product)">تعديل</button>
+                                <button type="button" class="text-button danger" aria-label="@($"حذف {product.Name}")" @onclick="() => confirmingId = product.Id">حذف</button>
+                            </div>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+
+        <section class="editor" aria-labelledby="editor-title">
+            <h2 id="editor-title">@(draft.Id == 0 ? "منتج جديد" : "تعديل المنتج")</h2>
+
+            <ProductCard Product="draft" />
+
+            <EditForm Model="draft" OnValidSubmit="Save" FormName="product">
+                <DataAnnotationsValidator />
+
+                <label for="name">الاسم</label>
+                <InputText id="name" class="field" @bind-Value="draft.Name" @ref="nameInput" />
+                <ValidationMessage For="() => draft.Name" />
+
+                <div class="field-pair">
+                    <div>
+                        <label for="origin">المنشأ (اختياري)</label>
+                        <InputText id="origin" class="field" @bind-Value="draft.Origin" />
+                        <ValidationMessage For="() => draft.Origin" />
+                    </div>
+                    <div>
+                        <label for="roast">درجة التحميص</label>
+                        <InputSelect id="roast" class="field" @bind-Value="draft.RoastLevel">
+                            @foreach (var level in Enum.GetValues<RoastLevel>())
+                            {
+                                <option value="@level">@Product.RoastName(level)</option>
+                            }
+                        </InputSelect>
+                    </div>
+                </div>
+
+                <label for="description">الوصف (اختياري)</label>
+                <InputTextArea id="description" class="field" rows="3" @bind-Value="draft.Description" />
+                <ValidationMessage For="() => draft.Description" />
+
+                <div class="field-pair">
+                    <div>
+                        <label for="weight">المخزون (كغ)</label>
+                        <InputNumber id="weight" class="field" min="0" @bind-Value="draft.TotalWeight" ParsingErrorMessage="اكتب الكمية بالأرقام" />
+                        <ValidationMessage For="() => draft.TotalWeight" />
+                    </div>
+                    <div>
+                        <label for="price">سعر الكيلو (@ProductStore.Currency)</label>
+                        <InputNumber id="price" class="field" min="0" @bind-Value="draft.KilogramPrice" ParsingErrorMessage="اكتب السعر بالأرقام" />
+                        <ValidationMessage For="() => draft.KilogramPrice" />
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="action action-green">@(draft.Id == 0 ? "إضافة المنتج" : "حفظ التعديلات")</button>
+                    @if (draft.Id != 0)
+                    {
+                        <button type="button" class="action action-line" @onclick="Cancel">إلغاء</button>
+                    }
+                </div>
+            </EditForm>
+        </section>
+    </div>
+</div>
+
+@code {
+    private List<Product> products = [];
+    private Product draft = NewDraft();
+    private InputText? nameInput;
+    private int? confirmingId;
+    private decimal shownWeight;
+    private string message = "";
+    private bool saving;
+    private bool loaded;
+
+    private static Product NewDraft() => new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        Store.Changed += Refresh;
+        products = await Store.GetAllAsync();
+        loaded = true;
+    }
+
+    private void Refresh() => _ = InvokeAsync(async () =>
+    {
+        try
+        {
+            products = await Store.GetAllAsync();
+            StateHasChanged();
+        }
+        catch (Exception error)
+        {
+            await DispatchExceptionAsync(error);
+        }
+    });
+
+    private Task StartNew()
+    {
+        draft = NewDraft();
+        return FocusForm();
+    }
+
+    private Task Edit(Product product)
+    {
+        draft = product.Clone();
+        shownWeight = product.TotalWeight;
+        confirmingId = null;
+        return FocusForm();
+    }
+
+    // Focusing also scrolls the form into view on small screens.
+    private async Task FocusForm()
+    {
+        message = "";
+        if (nameInput?.Element is { } element) await element.FocusAsync();
+    }
+
+    private void Cancel() => draft = NewDraft();
+
+    private async Task Save()
+    {
+        // Ignore a second click while the first is still being written.
+        if (saving) return;
+        saving = true;
+        try
+        {
+            if (draft.Id == 0)
+            {
+                await Store.AddAsync(draft);
+                message = $"تمت إضافة «{draft.Name}»";
+            }
+            else
+            {
+                message = await Store.UpdateAsync(draft, shownWeight)
+                    ? $"تم حفظ «{draft.Name}»"
+                    : $"لم يُحفظ «{draft.Name}» لأنه حُذف من القائمة";
+            }
+            draft = NewDraft();
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task Delete(Product product)
+    {
+        var deleted = await Store.DeleteAsync(product.Id);
+        confirmingId = null;
+        if (!deleted)
+        {
+            message = $"لا يمكن حذف «{product.Name}» لأنه موجود في طلبات العملاء.";
+            return;
+        }
+        if (draft.Id == product.Id) draft = NewDraft();
+        message = $"تم حذف «{product.Name}»";
+    }
+
+    public void Dispose() => Store.Changed -= Refresh;
+}

@@ -1,0 +1,44 @@
+@rendermode InteractiveServer
+@implements IDisposable
+@inject CartService Cart
+@inject ProductStore Store
+
+<NavLink href="cart">
+    <span>السلة</span>
+    @if (Cart.Count > 0)
+    {
+        <span class="cart-count">@Cart.Count</span>
+    }
+</NavLink>
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        Cart.Changed += CartChanged;
+        Store.Changed += MenuChanged;
+        await Cart.StartAsync();
+        StateHasChanged();
+    }
+
+    private void CartChanged() => _ = InvokeAsync(StateHasChanged);
+
+    // This link is on every page, so it keeps the cart in step with the admin's edits.
+    private void MenuChanged() => _ = InvokeAsync(async () =>
+    {
+        try
+        {
+            await Cart.ReloadAsync();
+        }
+        catch (Exception error)
+        {
+            await DispatchExceptionAsync(error);
+        }
+    });
+
+    public void Dispose()
+    {
+        Cart.Changed -= CartChanged;
+        Store.Changed -= MenuChanged;
+    }
+}
