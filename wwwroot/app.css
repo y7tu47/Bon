@@ -52,7 +52,7 @@ button, input, select, textarea { font: inherit; }
 /* Header and footer */
 .site-header { background: var(--green-deep); }
 .site-header .wrap { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
-.brand { color: var(--saffron); font-size: 2.1rem; text-decoration: none; }
+.brand { color: var(--saffron); font-size: 2.1rem; white-space: nowrap; text-decoration: none; }
 .site-header nav { display: flex; gap: 1.5rem; }
 .site-header nav a { color: #e7efdf; text-decoration: none; padding: .5rem 0; border-bottom: 2px solid transparent; }
 .site-header nav a:hover, .site-header nav a.active { border-color: var(--saffron); }
@@ -257,7 +257,9 @@ button, input, select, textarea { font: inherit; }
     .admin-row { grid-template-columns: 52px minmax(0, 1fr); }
     .cart-row { grid-template-columns: 60px minmax(0, 1fr) auto; }
     .cart-row .stepper { grid-column: 1 / 3; justify-self: start; }
-    .site-header nav { gap: .9rem; }
+    .site-header .wrap { flex-wrap: wrap; column-gap: .75rem; }
+    .brand { font-size: 1.35rem; }
+    .site-header nav { gap: .6rem; font-size: .92rem; white-space: nowrap; }
     .row-actions { grid-column: 1 / -1; flex-wrap: wrap; }
 }
 
