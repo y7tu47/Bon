@@ -1,0 +1,58 @@
+@page "/orders"
+@attribute [Authorize]
+@using System.Security.Claims
+@inject OrderStore Store
+@inject PaymentStore Payments
+
+<PageTitle>طلباتي | بن النيل</PageTitle>
+
+<div class="wrap admin">
+    <header class="admin-head">
+        <h1>طلباتي</h1>
+    </header>
+
+    @if (waiting)
+    {
+        <p class="status" role="status">وصلتنا صورة التحويل، وهي بانتظار التأكيد. يظهر طلبك هنا بعد تأكيد الدفع.</p>
+    }
+    else if (orders is { Count: 0 })
+    {
+        <div class="empty">
+            <p>لا توجد طلبات بعد. يظهر طلبك هنا بعد تأكيد الدفع.</p>
+            <a class="action action-green" href="">تصفح القائمة</a>
+        </div>
+    }
+
+    @foreach (var order in orders ?? [])
+    {
+        <article class="order">
+            <div>
+                <h2>طلب رقم <bdi>@order.Id</bdi></h2>
+                <p>التاريخ: <bdi>@CairoTime.Format(order.CreatedAt)</bdi></p>
+                <p>تم تأكيد الدفع.</p>
+            </div>
+            <ul>
+                @foreach (var item in order.Items)
+                {
+                    <li><span>@item.Name</span> <strong>@Product.FormatWeight(item.Weight)</strong></li>
+                }
+                <li><span>الإجمالي</span> <strong>@Product.FormatWeight(order.Items.Sum(i => i.Weight))</strong></li>
+            </ul>
+        </article>
+    }
+</div>
+
+@code {
+    private List<Order>? orders;
+    private bool waiting;
+
+    [CascadingParameter]
+    private HttpContext HttpContext { get; set; } = default!;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var userId = HttpContext.User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+        waiting = await Payments.IsWaitingAsync(userId);
+        orders = await Store.GetForUserAsync(userId);
+    }
+}
